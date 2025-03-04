@@ -3,6 +3,7 @@ package com.iuh.configuration;
 import com.iuh.dto.request.IntrospectRequest;
 import com.iuh.service.AuthenticationService;
 import com.nimbusds.jose.JOSEException;
+import com.nimbusds.jwt.SignedJWT;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,31 +22,20 @@ import java.util.Objects;
 @RequiredArgsConstructor
 @FieldDefaults(level = lombok.AccessLevel.PRIVATE)
 public class CustomJwtDecoder implements JwtDecoder {
-    @Value("${jwt.signerKey}")
-    String signerKey;
-
-    final AuthenticationService authenticationService;
-
-    NimbusJwtDecoder nimbusJwtDecoder = null;
-
     @Override
-    public Jwt decode(String token) {
+    public Jwt decode(String token) throws JwtException {
         try {
-            var response = authenticationService.introspect(IntrospectRequest.builder().token(token).build());
+            SignedJWT signedJWT = SignedJWT.parse(token);
 
-            if (!response.isValid()) throw new JwtException("Invalid token");
+            return new Jwt(token,
+                    signedJWT.getJWTClaimsSet().getIssueTime().toInstant(),
+                    signedJWT.getJWTClaimsSet().getExpirationTime().toInstant(),
+                    signedJWT.getHeader().toJSONObject(),
+                    signedJWT.getJWTClaimsSet().getClaims()
+            );
 
-        } catch (JOSEException | ParseException e) {
-            throw new JwtException(e.getMessage());
+        } catch (ParseException e) {
+            throw new JwtException("Invalid token");
         }
-
-        if (Objects.isNull(nimbusJwtDecoder)) {
-            SecretKeySpec secretKeySpec = new SecretKeySpec(signerKey.getBytes(), "HS512");
-            nimbusJwtDecoder = NimbusJwtDecoder.withSecretKey(secretKeySpec)
-                    .macAlgorithm(MacAlgorithm.HS512)
-                    .build();
-        }
-
-        return nimbusJwtDecoder.decode(token);
     }
 }
