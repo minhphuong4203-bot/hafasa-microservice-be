@@ -13,7 +13,7 @@ spring:
   profiles:
     active: @spring.profiles.active@
   elasticsearch:
-    uris: http://localhost:9200
+    uris: ${ELASTICSEARCH_HOSTS:http://localhost:9200}
 
 eureka:
   client:

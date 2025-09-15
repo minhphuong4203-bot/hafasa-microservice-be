@@ -1,30 +1,15 @@
-FROM eclipse-temurin:21-jdk AS builder
+FROM eclipse-temurin:21-jdk-alpine
 
 WORKDIR /app
 
-# Copy maven executable and pom.xml
-COPY mvnw .
-COPY .mvn .mvn
-COPY pom.xml .
+COPY .mvn/ .mvn
+COPY mvnw pom.xml ./
+RUN ./mvnw dependency:go-offline
 
-# Make the mvnw script executable
-RUN chmod +x ./mvnw
+COPY src ./src
 
-# Download dependencies
-RUN ./mvnw dependency:go-offline -B
+RUN ./mvnw package -DskipTests
 
-# Copy the project source
-COPY src src
+EXPOSE 8080
 
-# Build the application
-RUN ./mvnw clean package -DskipTests
-
-FROM eclipse-temurin:21-jre
-
-WORKDIR /app
-
-# Copy the built jar file from the builder stage
-COPY --from=builder /app/target/*.jar app.jar
-
-# Set the entrypoint to run the Spring Boot application
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-jar", "/app/target/user-service-0.0.1-SNAPSHOT.jar"]
